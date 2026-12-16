@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountRole {
+  STUDENT
+  TEACHER
+}
+
+model User {
+  role          AccountRole
+  id            String     @id
+  name          String
+  email         String     @unique
+  emailVerified Boolean    @default(false)
+  image         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  lessons       Lesson[]
+  favorites     Favorite[]
+  messages      Message[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Teacher {
+  id        String     @id
+  name      String
+  photo     String?
+  subjects  String[]
+  bio       String
+  city      String
+  price     Int
+  hours     String[]
+  rating    Float      @default(0)
+  count     Int        @default(0)
+  lessons   Lesson[]
+  favorites Favorite[]
+}
+
+model Lesson {
+  id       Int       @id @default(autoincrement())
+  student  String
+  teacher  String
+  pupil    User      @relation(fields: [student], references: [id])
+  tutor    Teacher   @relation(fields: [teacher], references: [id])
+  slot     String
+  mode     String
+  subject  String
+  price    Int
+  payment  String
+  done     Int       @default(0)
+  stars    Int?
+  comment  String?
+  room     String    @unique @default(uuid())
+  notes    String?
+  messages Message[]
+
+  @@unique([teacher, slot])
+  @@unique([student, slot])
+}
+
+model Favorite {
+  student String
+  teacher String
+  pupil   User    @relation(fields: [student], references: [id], onDelete: Cascade)
+  tutor   Teacher @relation(fields: [teacher], references: [id], onDelete: Cascade)
+
+  @@id([student, teacher])
+}
+
+model Message {
+  id     Int    @id @default(autoincrement())
+  room   String
+  sender String
+  body   String
+  lesson Lesson @relation(fields: [room], references: [room], onDelete: Cascade)
+  author User   @relation(fields: [sender], references: [id])
+
+  @@index([room])
+}
